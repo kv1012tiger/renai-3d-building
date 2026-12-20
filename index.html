@@ -3,16 +3,17 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>仁愛大樓 3D 結構實體模型 (B4F~17F+RF+PH)</title>
+<title>仁愛大樓 3D 結構實體模型 (施工動畫＋螺栓接合細節)</title>
 <style>
   :root {
     --bg: #0b1220;
-    --panel: rgba(15, 23, 42, 0.90);
-    --panel-border: rgba(148, 163, 184, 0.22);
+    --panel: rgba(15, 23, 42, 0.92);
+    --panel-border: rgba(148, 163, 184, 0.24);
     --text: #f1f5f9;
     --muted: #94a3b8;
     --accent: #38bdf8;
     --accent2: #f97316;
+    --gold: #fbbf24;
     --chip-bg: rgba(30, 41, 59, 0.85);
     --chip-active: rgba(56, 189, 248, 0.22);
   }
@@ -24,13 +25,10 @@
     color: var(--text);
     user-select: none;
   }
-  #canvas-wrap {
-    position: fixed; inset: 0; width: 100%; height: 100%;
-    touch-action: none;
-  }
+  #canvas-wrap { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 
-  /* Top Floating Header */
+  /* Top Bar */
   .topbar {
     position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px;
     display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
@@ -41,32 +39,90 @@
     background: var(--panel); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     border: 1px solid var(--panel-border); border-radius: 14px;
     padding: 8px 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.35);
-    max-width: 62vw;
+    max-width: 56vw;
   }
-  .brand-title { font-size: 14px; font-weight: 700; letter-spacing: 0.3px; display: flex; align-items: center; gap: 6px; }
+  .brand-title { font-size: 13.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
   .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); flex-shrink: 0; }
   .brand-sub { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .quick-views {
     pointer-events: auto;
     display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px;
-    max-width: 55vw;
+    max-width: 58vw;
   }
   .qbtn {
     background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     border: 1px solid var(--panel-border); color: var(--text);
-    border-radius: 999px; padding: 7px 11px; font-size: 12px; font-weight: 600;
-    cursor: pointer; transition: all 0.15s ease; min-height: 34px;
+    border-radius: 999px; padding: 6px 10px; font-size: 11.5px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s ease; min-height: 33px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.28);
   }
+  .qbtn.bolt-btn { border-color: rgba(251, 191, 36, 0.55); color: #fde68a; }
   .qbtn:active, .qbtn.active { background: var(--accent); color: #082f49; border-color: var(--accent); }
+  .qbtn.bolt-btn.active { background: var(--gold); color: #451a03; border-color: var(--gold); }
 
-  /* Floating Inspector Card (when tapping a member) */
-  #inspect-card {
-    position: fixed; left: 12px; right: 12px; bottom: max(74px, calc(env(safe-area-inset-bottom) + 68px));
+  /* Bolt Joint Explode Mini Widget */
+  #bolt-widget {
+    position: fixed; top: max(92px, calc(env(safe-area-inset-top) + 84px)); right: 10px;
+    width: min(300px, calc(100vw - 20px));
     background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(251, 191, 36, 0.55); border-radius: 14px;
+    padding: 10px 13px; z-index: 26; display: none;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.48);
+  }
+  #bolt-widget.show { display: block; }
+  .bw-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .bw-title { font-size: 12.5px; font-weight: 700; color: #fde68a; }
+  .bw-close { background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 2px 6px; }
+  .bw-sub { font-size: 11px; color: #cbd5e1; line-height: 1.45; margin-bottom: 8px; }
+  .bw-btns { display: flex; gap: 5px; margin-top: 7px; flex-wrap: wrap; }
+  .bw-pill {
+    flex: 1; background: rgba(30,41,59,0.9); border: 1px solid rgba(251,191,36,0.35);
+    color: #fef3c7; border-radius: 8px; padding: 6px 6px; font-size: 11px; font-weight: 600;
+    cursor: pointer; text-align: center; min-height: 32px;
+  }
+  .bw-pill.active { background: rgba(251,191,36,0.25); border-color: var(--gold); }
+
+  /* Construction Sequence Player Dock */
+  #anim-dock {
+    position: fixed; left: 10px; right: 10px;
+    bottom: max(66px, calc(env(safe-area-inset-bottom) + 62px));
+    background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 16px;
+    padding: 10px 13px; z-index: 28; display: none;
+    box-shadow: 0 12px 34px rgba(0,0,0,0.55);
+  }
+  #anim-dock.show { display: block; }
+  .ad-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .ad-stage-badge {
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: rgba(249, 115, 22, 0.22); color: #fdba74; border: 1px solid rgba(249,115,22,0.4);
+    white-space: nowrap;
+  }
+  .ad-pct { font-size: 12px; font-weight: 800; color: var(--accent); margin-left: auto; }
+  .ad-close { background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 0 4px; }
+  .ad-desc { font-size: 12px; font-weight: 600; color: #f8fafc; line-height: 1.4; margin-bottom: 8px; min-height: 33px; }
+  .ad-controls { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .play-btn {
+    background: linear-gradient(135deg, #f97316, #ea580c); color: #fff; border: none;
+    border-radius: 999px; padding: 8px 16px; font-size: 12.5px; font-weight: 700;
+    cursor: pointer; min-height: 38px; display: flex; align-items: center; gap: 5px;
+    box-shadow: 0 4px 14px rgba(249, 115, 22, 0.4);
+  }
+  .sm-btn {
+    background: var(--chip-bg); border: 1px solid var(--panel-border); color: var(--text);
+    border-radius: 9px; padding: 6px 10px; font-size: 11.5px; font-weight: 600;
+    cursor: pointer; min-height: 36px;
+  }
+  .sm-btn.active { background: var(--chip-active); border-color: var(--accent); color: #7dd3fc; }
+
+  /* Floating Inspector Card */
+  #inspect-card {
+    position: fixed; left: 12px; right: 12px;
+    bottom: max(68px, calc(env(safe-area-inset-bottom) + 64px));
+    background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     border: 1px solid rgba(56, 189, 248, 0.55); border-radius: 14px;
-    padding: 12px 14px; z-index: 25; display: none;
+    padding: 11px 14px; z-index: 25; display: none;
     box-shadow: 0 12px 32px rgba(0,0,0,0.48);
     max-width: 380px;
   }
@@ -74,24 +130,29 @@
   .ins-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
   .ins-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(56,189,248,0.2); color: #7dd3fc; }
   .ins-close { background: none; border: none; color: var(--muted); font-size: 18px; padding: 2px 6px; cursor: pointer; }
-  .ins-title { font-size: 14px; font-weight: 700; color: #fff; margin: 2px 0; }
-  .ins-meta { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .ins-title { font-size: 13.5px; font-weight: 700; color: #fff; margin: 2px 0; }
+  .ins-meta { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
 
-  /* Mobile Bottom Trigger Button */
-  #panel-fab {
-    position: fixed; left: 50%; transform: translateX(-50%);
-    bottom: max(14px, env(safe-area-inset-bottom));
-    z-index: 30;
-    background: linear-gradient(135deg, #0ea5e9, #2563eb);
-    color: #fff; border: none; border-radius: 999px;
-    padding: 11px 20px; font-size: 13px; font-weight: 700;
-    box-shadow: 0 8px 24px rgba(14, 165, 233, 0.42);
-    cursor: pointer; display: flex; align-items: center; gap: 8px;
-    min-height: 44px;
+  /* Bottom Action Bar (Mobile) */
+  .bottom-bar {
+    position: fixed; left: 10px; right: 10px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 30; display: flex; justify-content: center; gap: 8px;
+    pointer-events: none;
   }
-  #panel-fab:active { transform: translateX(-50%) scale(0.97); }
+  .fab-btn {
+    pointer-events: auto;
+    border: none; border-radius: 999px;
+    padding: 10px 16px; font-size: 12.5px; font-weight: 700;
+    cursor: pointer; display: flex; align-items: center; gap: 6px;
+    min-height: 44px; color: #fff;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.42);
+  }
+  #anim-fab { background: linear-gradient(135deg, #f97316, #dc2626); }
+  #bolt-fab { background: linear-gradient(135deg, #eab308, #ca8a04); color: #1e1b4b; }
+  #panel-fab { background: linear-gradient(135deg, #0ea5e9, #2563eb); }
 
-  /* Control Panel: Bottom Sheet on Mobile, Left Sidebar on Desktop */
+  /* Control Panel */
   #panel {
     position: fixed; left: 0; right: 0; bottom: 0;
     max-height: 76dvh;
@@ -117,15 +178,14 @@
   .panel-body {
     overflow-y: auto; -webkit-overflow-scrolling: touch;
     padding: 12px 16px max(18px, env(safe-area-inset-bottom));
-    display: flex; flex-direction: column; gap: 14px;
+    display: flex; flex-direction: column; gap: 13px;
   }
   .sec-title {
-    font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase;
-    letter-spacing: 0.6px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; font-weight: 700; color: var(--muted);
+    letter-spacing: 0.5px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;
   }
   .sec-val { color: var(--accent); font-weight: 700; font-size: 12px; }
 
-  /* Sliders */
   .slider-row { display: flex; flex-direction: column; gap: 6px; }
   input[type="range"] {
     width: 100%; height: 6px; border-radius: 4px; background: rgba(148,163,184,0.28);
@@ -139,30 +199,26 @@
   }
   .mbtn.active { background: var(--chip-active); border-color: var(--accent); color: #7dd3fc; }
 
-  /* Layer Chips */
   .chip-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
   .chip {
     display: flex; align-items: center; gap: 8px;
     background: var(--chip-bg); border: 1px solid var(--panel-border);
-    border-radius: 10px; padding: 9px 10px; font-size: 12px; font-weight: 600;
-    color: var(--muted); cursor: pointer; min-height: 40px; transition: all 0.15s;
+    border-radius: 10px; padding: 8px 10px; font-size: 12px; font-weight: 600;
+    color: var(--muted); cursor: pointer; min-height: 39px; transition: all 0.15s;
   }
   .chip.on { background: var(--chip-active); border-color: rgba(56,189,248,0.55); color: var(--text); }
   .swatch { width: 11px; height: 11px; border-radius: 3px; flex-shrink: 0; }
 
-  /* Floor Quick Select */
   .floor-select {
     width: 100%; background: var(--chip-bg); color: var(--text);
     border: 1px solid var(--panel-border); border-radius: 10px;
     padding: 9px 10px; font-size: 13px; font-weight: 600; min-height: 40px;
   }
-
   .stats-box {
     font-size: 11px; color: var(--muted); background: rgba(15,23,42,0.6);
     border: 1px solid var(--panel-border); border-radius: 10px; padding: 8px 10px; line-height: 1.6;
   }
 
-  /* Loading Overlay */
   #loading {
     position: fixed; inset: 0; z-index: 100;
     background: #0b1220; display: flex; flex-direction: column;
@@ -179,13 +235,15 @@
   /* Desktop Layout (>= 860px) */
   @media (min-width: 860px) {
     #panel-fab { display: none; }
+    .bottom-bar { left: 336px; right: auto; justify-content: flex-start; }
     #panel {
-      top: 70px; left: 12px; right: auto; bottom: 12px; width: 310px; max-height: none;
+      top: 68px; left: 12px; right: auto; bottom: 12px; width: 312px; max-height: none;
       border-radius: 16px; border: 1px solid var(--panel-border);
       transform: translateY(0);
     }
     .panel-close { display: none; }
-    #inspect-card { left: 336px; right: auto; bottom: 16px; width: 340px; }
+    #anim-dock { left: 336px; right: 16px; max-width: 560px; bottom: 68px; }
+    #inspect-card { left: 336px; right: auto; bottom: 68px; width: 350px; }
     .brand-card { max-width: 360px; }
   }
 </style>
@@ -194,8 +252,8 @@
 
 <div id="loading">
   <div class="spinner"></div>
-  <div style="font-size:14px;font-weight:700;">正在建構仁愛大樓 3D 結構實體模型…</div>
-  <div style="font-size:12px;color:#94a3b8;">26 層結構 · H型鋼斷面 · 阻尼器斜撐 · 泳池 · 天線基座</div>
+  <div style="font-size:14px;font-weight:700;">正在建構仁愛大樓 3D 結構與高強度螺栓節點…</div>
+  <div style="font-size:12px;color:#94a3b8;">26層結構 · M25 A490 螺栓續接 · S3.22 逆打施工動畫</div>
 </div>
 
 <div id="canvas-wrap"></div>
@@ -204,15 +262,56 @@
 <div class="topbar">
   <div class="brand-card">
     <div class="brand-title"><span class="brand-dot"></span>仁愛大樓 3D 結構模型</div>
-    <div class="brand-sub" id="sub-status">全棟 RAFT ~ PR · EL. -16.9m ~ +78.9m</div>
+    <div class="brand-sub" id="sub-status">全棟 RAFT ~ PR · 含逆打施工動畫與螺栓細節</div>
   </div>
   <div class="quick-views">
     <button class="qbtn active" data-cam="iso">全棟</button>
+    <button class="qbtn bolt-btn" data-cam="bolt">🔩 螺栓特寫</button>
     <button class="qbtn" data-cam="above">地上</button>
     <button class="qbtn" data-cam="below">地下</button>
     <button class="qbtn" data-cam="pool">泳池</button>
     <button class="qbtn" data-cam="antenna">天線</button>
-    <button class="qbtn" data-cam="top">俯視</button>
+  </div>
+</div>
+
+<!-- Bolt Joint Close-up & Explode Widget -->
+<div id="bolt-widget">
+  <div class="bw-head">
+    <span class="bw-title">🔩 鋼構高強度螺栓接合細節 (S1.31~S1.34)</span>
+    <button class="bw-close" id="bw-close">✕</button>
+  </div>
+  <div class="bw-sub" id="bw-desc">
+    <b>M25 A490-SC</b> 摩阻型高強度六角螺栓（雙排間距 75mm）＋ <b>ASTM A572 GR50</b> 翼板／腹板續接鋼板、柱續接夾板與阻尼斜撐 Gusset 節點板＋圓形插銷 (Pin)。
+  </div>
+  <div class="slider-row">
+    <div class="sec-title">
+      <span>節點爆炸拆解檢視 (鎖緊 ⟷ 拆解)</span>
+      <span class="sec-val" id="val-explode" style="color:#fbbf24;">鎖緊 0%</span>
+    </div>
+    <input type="range" id="sl-explode" min="0" max="100" value="0" step="2" style="accent-color:#fbbf24;" />
+  </div>
+  <div class="bw-btns">
+    <button class="bw-pill active" data-jcam="moment">梁柱抗彎接頭</button>
+    <button class="bw-pill" data-jcam="splice">箱型柱續接板</button>
+    <button class="bw-pill" data-jcam="gusset">阻尼斜撐插銷</button>
+  </div>
+</div>
+
+<!-- Construction Sequence Player Dock -->
+<div id="anim-dock">
+  <div class="ad-top">
+    <span class="ad-stage-badge" id="ad-badge">逆打施工準備 (S3.22)</span>
+    <span class="ad-pct" id="ad-pct">0%</span>
+    <button class="ad-close" id="ad-close">✕</button>
+  </div>
+  <div class="ad-desc" id="ad-desc">點擊「播放」觀看全棟施工建構過程動畫（連續壁 → 逆打鋼柱 → 上下同步開挖與鋼骨吊裝鎖固）。</div>
+  <input type="range" id="sl-anim" min="0" max="1000" value="1000" step="1" style="accent-color:#f97316;" />
+  <div class="ad-controls">
+    <button class="play-btn" id="btn-play">▶ 播放施工動畫</button>
+    <button class="sm-btn" id="btn-reset">↺ 重頭</button>
+    <button class="sm-btn active" id="btn-anim-mode" title="切換逆打施工或由下而上順打">工法：逆打(S3.22)</button>
+    <button class="sm-btn" id="btn-speed">1.0x</button>
+    <button class="sm-btn active" id="btn-autofollow">鏡頭跟隨</button>
   </div>
 </div>
 
@@ -226,8 +325,12 @@
   <div class="ins-meta" id="ins-meta">—</div>
 </div>
 
-<!-- Mobile Bottom Button -->
-<button id="panel-fab">☰ 控制面板 · 樓層與構件</button>
+<!-- Bottom Floating Action Buttons -->
+<div class="bottom-bar">
+  <button class="fab-btn" id="anim-fab">▶ 施工動畫</button>
+  <button class="fab-btn" id="bolt-fab">🔩 螺栓細節</button>
+  <button class="fab-btn" id="panel-fab">☰ 圖層控制</button>
+</div>
 
 <!-- Control Drawer / Sidebar -->
 <aside id="panel">
@@ -236,17 +339,15 @@
     <button class="panel-close" id="panel-close">✕</button>
   </div>
   <div class="panel-body">
-    <!-- Display Modes -->
     <div>
       <div class="sec-title">顯示模式</div>
       <div class="mode-row">
         <button class="mbtn active" data-mode="solid">實體透視</button>
-        <button class="mbtn" data-mode="frame">純鋼骨框架</button>
+        <button class="mbtn" data-mode="frame">純鋼骨+螺栓</button>
         <button class="mbtn" data-mode="wire">線框檢視</button>
       </div>
     </div>
 
-    <!-- Floor Peel Slider -->
     <div class="slider-row">
       <div class="sec-title">
         <span>逐層剝洋蔥（最高顯示樓層）</span>
@@ -270,19 +371,18 @@
       </select>
     </div>
 
-    <!-- Slab Opacity -->
     <div class="slider-row">
       <div class="sec-title">
-        <span>樓板透明度（透視內部鋼骨）</span>
-        <span class="sec-val" id="val-slab-op">30%</span>
+        <span>樓板透明度（透視內部鋼骨與螺栓）</span>
+        <span class="sec-val" id="val-slab-op">26%</span>
       </div>
-      <input type="range" id="sl-slab-op" min="0" max="100" value="30" step="5" />
+      <input type="range" id="sl-slab-op" min="0" max="100" value="26" step="5" />
     </div>
 
-    <!-- Layer Toggles -->
     <div>
       <div class="sec-title">構件圖層開關</div>
       <div class="chip-grid" id="layer-chips">
+        <div class="chip on" data-lyr="bolts"><span class="swatch" style="background:#fbbf24"></span>螺栓與接合板</div>
         <div class="chip on" data-lyr="boxCol"><span class="swatch" style="background:#38bdf8"></span>鋼骨箱型柱</div>
         <div class="chip on" data-lyr="srcCol"><span class="swatch" style="background:#64748b"></span>地下SRC柱</div>
         <div class="chip on" data-lyr="sg"><span class="swatch" style="background:#2563eb"></span>鋼構大梁(H)</div>
@@ -299,10 +399,7 @@
       </div>
     </div>
 
-    <div class="stats-box" id="stats-box">
-      點擊畫面中任一構件可檢視斷面與來源圖號。<br/>
-      單指旋轉 · 雙指縮放與平移。
-    </div>
+    <div class="stats-box" id="stats-box"></div>
   </div>
 </aside>
 
@@ -322,8 +419,6 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const DATA = JSON.parse(document.getElementById('building-data').textContent);
-
-// Coordinate mapping: DWG (X=East, Y=North, Z=Up) -> Three.js (x=X, y=Z, z=-Y)
 const toV3 = (x, y, z) => new THREE.Vector3(x, z, -y);
 
 // Renderer & Scene
@@ -331,29 +426,28 @@ const wrap = document.getElementById('canvas-wrap');
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.15;
 wrap.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b1220);
-scene.fog = new THREE.FogExp2(0x0b1220, 0.0022);
+scene.fog = new THREE.FogExp2(0x0b1220, 0.0018);
 
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.2, 600);
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.08, 600);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
 controls.maxDistance = 260;
-controls.minDistance = 4;
+controls.minDistance = 0.35; // Allow ultra-close inspection of M25 A490 hex bolts & washers!
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
-// Lighting (3-point architectural lighting)
-scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.05));
-const dir1 = new THREE.DirectionalLight(0xffffff, 1.25);
+// Lighting
+scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.1));
+const dir1 = new THREE.DirectionalLight(0xffffff, 1.3);
 dir1.position.set(55, 110, 65);
 scene.add(dir1);
-const dir2 = new THREE.DirectionalLight(0x93c5fd, 0.55);
+const dir2 = new THREE.DirectionalLight(0x93c5fd, 0.6);
 dir2.position.set(-60, 45, -55);
 scene.add(dir2);
 
@@ -361,25 +455,29 @@ scene.add(dir2);
 const MATS = {
   boxCol:    new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.55, roughness: 0.35 }),
   srcCol:    new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.15, roughness: 0.72 }),
-  poolCol:   new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.5, roughness: 0.35 }),
+  poolCol:   new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.50, roughness: 0.35 }),
   sg:        new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.58, roughness: 0.34 }),
   sb:        new THREE.MeshStandardMaterial({ color: 0x60a5fa, metalness: 0.50, roughness: 0.40 }),
   rcBeam:    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.08, roughness: 0.80 }),
   brace:     new THREE.MeshStandardMaterial({ color: 0xfb923c, metalness: 0.55, roughness: 0.32 }),
   damper:    new THREE.MeshStandardMaterial({ color: 0xea580c, metalness: 0.65, roughness: 0.25, emissive: 0x7c2d12, emissiveIntensity: 0.35 }),
-  slab:      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.05, roughness: 0.75, transparent: true, opacity: 0.30, side: THREE.DoubleSide, depthWrite: false }),
+  slab:      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.05, roughness: 0.75, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false }),
   raftSlab:  new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.05, roughness: 0.85, transparent: true, opacity: 0.72, side: THREE.DoubleSide }),
-  wall:      new THREE.MeshStandardMaterial({ color: 0xa8a29e, metalness: 0.05, roughness: 0.82, transparent: true, opacity: 0.55 }),
+  wall:      new THREE.MeshStandardMaterial({ color: 0xa8a29e, metalness: 0.05, roughness: 0.82, transparent: true, opacity: 0.52 }),
   stair:     new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.25, roughness: 0.55 }),
   diaphragm: new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.05, roughness: 0.88, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }),
   poolWall:  new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.15, roughness: 0.50 }),
   poolWater: new THREE.MeshStandardMaterial({ color: 0x22d3ee, metalness: 0.10, roughness: 0.15, transparent: true, opacity: 0.62 }),
   antenna:   new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.60, roughness: 0.30 }),
   antConc:   new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.10, roughness: 0.75 }),
+  // Bolted connection materials (ASTM A572 splice plates + M25 A490 gold-chromate high-strength bolts + FVD pins)
+  splicePl:  new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.28, emissive: 0x0f172a, emissiveIntensity: 0.25 }),
+  gussetPl:  new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.68, roughness: 0.30 }),
+  boltHex:   new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.82, roughness: 0.22, emissive: 0x78350f, emissiveIntensity: 0.22 }),
+  pinSteel:  new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.88, roughness: 0.18 }),
   highlight: new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.75, metalness: 0.2, roughness: 0.3 }),
 };
 
-// Layer Groups + Floor Indexing
 const floorIndexMap = {};
 DATA.floors.forEach((f, idx) => { floorIndexMap[f.id] = idx; });
 
@@ -387,6 +485,7 @@ const root = new THREE.Group();
 scene.add(root);
 
 const LAYER_GROUPS = {
+  bolts: new THREE.Group(),
   boxCol: new THREE.Group(),
   srcCol: new THREE.Group(),
   sg: new THREE.Group(),
@@ -403,32 +502,22 @@ const LAYER_GROUPS = {
 };
 Object.values(LAYER_GROUPS).forEach(g => root.add(g));
 
-const floorObjects = []; // { obj, floorIdx, layer }
-const pickables = [];    // meshes for tap-to-inspect
+// Store animated items: { obj, floorIdx, layer, subPhase, baseY, baseScaleY, dropH }
+// subPhase: 0=col/diaphragm, 1=girder/rcBeam, 2=bolts/plates, 3=secBeam, 4=brace/wall/stair, 5=slab/pool/antenna
+const animObjects = [];
+const pickables = [];
 
-function registerObj(obj, floorIdx, layer, info) {
+function registerObj(obj, floorIdx, layer, subPhase, info, dropH = 2.2) {
   obj.userData.floorIdx = floorIdx;
   obj.userData.layer = layer;
+  obj.userData.baseY = obj.position.y;
+  obj.userData.baseScaleY = obj.scale.y;
   if (info) {
     obj.userData.info = info;
     pickables.push(obj);
   }
   LAYER_GROUPS[layer].add(obj);
-  floorObjects.push({ obj, floorIdx, layer });
-}
-
-// Helper: Create true H-section (I-beam) BufferGeometry along local X (length L, height D, width W)
-function createHBeamGeo(L, D, W) {
-  const tf = Math.max(0.018, D * 0.09);
-  const tw = Math.max(0.014, W * 0.12);
-  const hw = D - 2 * tf;
-  // Build 3 boxes merged into a single BufferGeometry for minimal draw calls
-  const parts = [
-    new THREE.BoxGeometry(L, tf, W).translate(0,  (D - tf) / 2, 0),
-    new THREE.BoxGeometry(L, tf, W).translate(0, -(D - tf) / 2, 0),
-    new THREE.BoxGeometry(L, Math.max(0.05, hw), tw),
-  ];
-  return mergeGeos(parts);
+  animObjects.push({ obj, floorIdx, layer, subPhase, baseY: obj.position.y, baseScaleY: obj.scale.y, dropH });
 }
 
 function mergeGeos(geos) {
@@ -442,10 +531,8 @@ function mergeGeos(geos) {
   const idx = new Uint32Array(totalIdx);
   let vOff = 0, iOff = 0;
   for (const g of geos) {
-    const p = g.attributes.position.array;
-    const n = g.attributes.normal.array;
-    pos.set(p, vOff * 3);
-    norm.set(n, vOff * 3);
+    pos.set(g.attributes.position.array, vOff * 3);
+    norm.set(g.attributes.normal.array, vOff * 3);
     if (g.index) {
       const gi = g.index.array;
       for (let i = 0; i < gi.length; i++) idx[iOff + i] = gi[i] + vOff;
@@ -464,8 +551,62 @@ function mergeGeos(geos) {
   return out;
 }
 
-// 1. Build Columns
+function createHBeamGeo(L, D, W) {
+  const tf = Math.max(0.018, D * 0.09);
+  const tw = Math.max(0.014, W * 0.12);
+  const hw = D - 2 * tf;
+  return mergeGeos([
+    new THREE.BoxGeometry(L, tf, W).translate(0,  (D - tf) / 2, 0),
+    new THREE.BoxGeometry(L, tf, W).translate(0, -(D - tf) / 2, 0),
+    new THREE.BoxGeometry(L, Math.max(0.05, hw), tw),
+  ]);
+}
+
+// Create True 3D M25 A490 Hex Bolt + Washer + Nut Geometry aligned along local Y axis
+// Total assembly spans [-halfSpan, +halfSpan] so both bolt head & nut protrude cleanly outside splice plates!
+function createHexBoltAssemblyGeo() {
+  const head = new THREE.CylinderGeometry(0.026, 0.026, 0.020, 6).translate(0, 0.030, 0);
+  const wash1 = new THREE.CylinderGeometry(0.032, 0.032, 0.005, 10).translate(0, 0.018, 0);
+  const shank = new THREE.CylinderGeometry(0.015, 0.015, 0.085, 8);
+  const wash2 = new THREE.CylinderGeometry(0.032, 0.032, 0.005, 10).translate(0, -0.018, 0);
+  const nut = new THREE.CylinderGeometry(0.027, 0.027, 0.022, 6).translate(0, -0.031, 0);
+  return mergeGeos([head, wash1, shank, wash2, nut]);
+}
+
+// =========================================================
+// COLLECT BOLTED CONNECTION INSTANCES ACROSS ENTIRE BUILDING
+// =========================================================
+// Plate instance record: { pos: Vector3, quat: Quaternion, scale: Vector3, expDir: Vector3, floorIdx }
+// Bolt instance record:  { pos: Vector3, quat: Quaternion, scale: Vector3, expDir: Vector3, floorIdx }
+const plateRecords = [];
+const gussetRecords = [];
+const boltRecords = [];
+const pinRecords = [];
+
+const UP_Y = new THREE.Vector3(0, 1, 0);
+function addPlate(pos, quat, sizeVec, expDir, floorIdx, isGusset = false) {
+  (isGusset ? gussetRecords : plateRecords).push({
+    pos: pos.clone(), quat: quat.clone(), scale: sizeVec.clone(), expDir: expDir.clone(), floorIdx
+  });
+}
+function addBolt(pos, axisDir, scaleFactor, expDir, floorIdx) {
+  const q = new THREE.Quaternion().setFromUnitVectors(UP_Y, axisDir.clone().normalize());
+  boltRecords.push({
+    pos: pos.clone(), quat: q, scale: new THREE.Vector3(scaleFactor, scaleFactor, scaleFactor), expDir: expDir.clone(), floorIdx
+  });
+}
+function addPin(pos, axisDir, len, rad, expDir, floorIdx) {
+  const q = new THREE.Quaternion().setFromUnitVectors(UP_Y, axisDir.clone().normalize());
+  pinRecords.push({
+    pos: pos.clone(), quat: q, scale: new THREE.Vector3(rad, len, rad), expDir: expDir.clone(), floorIdx
+  });
+}
+
+// 1. Build Columns + Column Splice Plates & M25 A490 Bolts (S1.32)
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
+const SPLICE_FLOORS = new Set(['2F', '5F', '8F', '11F', '14F', '17F']);
+let showcaseJointTarget = new THREE.Vector3(-4.0, 31.1, 5.575); // fallback: 9F Grid 2-C
+
 for (const c of DATA.columns) {
   const [cx, cy, z0, z1, w, d, ctype, fid, lbl] = c;
   const h = Math.max(0.2, z1 - z0);
@@ -476,14 +617,45 @@ for (const c of DATA.columns) {
   mesh.scale.set(w, h, d);
   mesh.position.set(cx, (z0 + z1) / 2, -cy);
   const fObj = DATA.floors[fIdx];
-  registerObj(mesh, fIdx, lyr, {
-    cat: ctype === 'src' ? '地下室 SRC 柱' : '鋼骨箱型柱 (BOX)',
+  registerObj(mesh, fIdx, lyr, 0, {
+    cat: ctype === 'src' ? '地下室逆打 SRC 柱' : '鋼骨箱型柱 (BOX)',
     title: lbl,
-    meta: `樓層：${fObj.name} (${fObj.src})<br/>高程：EL. ${z0.toFixed(2)}m ~ ${z1.toFixed(2)}m (柱高 ${h.toFixed(2)}m)<br/>斷面：${Math.round(w*1000)} × ${Math.round(d*1000)} mm`
-  });
+    meta: `樓層：${fObj.name} (${fObj.src})<br/>高程：EL. ${z0.toFixed(2)}m ~ ${z1.toFixed(2)}m<br/>斷面：${Math.round(w*1000)} × ${Math.round(d*1000)} mm`
+  }, 0);
+
+  // Add S1.32 Column Splice 1.15m above floor slab on splice floors!
+  if (ctype === 'box' && SPLICE_FLOORS.has(fid) && h > 2.4 && w >= 0.40) {
+    const spY = z0 + 1.15;
+    const spH = 0.48, plT = 0.024;
+    const qId = new THREE.Quaternion();
+    // +X and -X splice plates
+    for (const sgn of [-1, 1]) {
+      const px = cx + sgn * (w / 2 + plT / 2);
+      const pPos = new THREE.Vector3(px, spY, -cy);
+      const exp = new THREE.Vector3(sgn * 0.38, 0, 0);
+      addPlate(pPos, qId, new THREE.Vector3(plT, spH, d * 0.82), exp, fIdx);
+      for (const dyB of [-0.16, -0.06, 0.06, 0.16]) {
+        for (const dzB of [-d * 0.24, d * 0.24]) {
+          addBolt(new THREE.Vector3(px, spY + dyB, -cy + dzB), new THREE.Vector3(sgn, 0, 0), 1.0, exp.clone().multiplyScalar(1.7), fIdx);
+        }
+      }
+    }
+    // +Z and -Z splice plates
+    for (const sgn of [-1, 1]) {
+      const pz = -cy + sgn * (d / 2 + plT / 2);
+      const pPos = new THREE.Vector3(cx, spY, pz);
+      const exp = new THREE.Vector3(0, 0, sgn * 0.38);
+      addPlate(pPos, qId, new THREE.Vector3(w * 0.82, spH, plT), exp, fIdx);
+      for (const dyB of [-0.16, -0.06, 0.06, 0.16]) {
+        for (const dxB of [-w * 0.24, w * 0.24]) {
+          addBolt(new THREE.Vector3(cx + dxB, spY + dyB, pz), new THREE.Vector3(0, 0, sgn), 1.0, exp.clone().multiplyScalar(1.7), fIdx);
+        }
+      }
+    }
+  }
 }
 
-// 2. Build Beams (True H-Section for Steel Girders & Floor Beams; Solid for RC)
+// 2. Build Beams + Moment Connections (S1.34) & Shear Tab Connections (S1.31 / S4.18)
 for (const b of DATA.beams) {
   const [x1, y1, x2, y2, z, depth, width, btype, fid, lbl] = b;
   const dx = x2 - x1, dy = y2 - y1;
@@ -497,20 +669,89 @@ for (const b of DATA.beams) {
   const geo = isH ? createHBeamGeo(len, depth, width) : new THREE.BoxGeometry(len, depth, width);
   const mesh = new THREE.Mesh(geo, mat);
   const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-  // Top of beam sits slightly below floor T.O.C
   const zCenter = z - depth / 2 - (fid === 'RAFT' ? -depth + 0.2 : 0.12);
   mesh.position.set(mx, zCenter, -my);
-  mesh.rotation.y = Math.atan2(dy, dx); // since Three z = -y
+  const angY = Math.atan2(dy, dx);
+  mesh.rotation.y = angY;
   const fObj = DATA.floors[fIdx];
-  registerObj(mesh, fIdx, lyr, {
-    cat: btype === 'sg' ? '鋼構大梁 (H型鋼)' : (btype === 'sb' ? '鋼構小梁 (H型鋼)' : 'RC 梁 / 地梁'),
+  const subPh = (btype === 'sb') ? 3 : 1;
+  registerObj(mesh, fIdx, lyr, subPh, {
+    cat: btype === 'sg' ? '鋼構大梁 (H型鋼 + M25 A490抗彎接頭)' : (btype === 'sb' ? '鋼構小梁 (H型鋼 + 剪力板螺栓接頭)' : 'RC 梁 / 地梁'),
     title: lbl,
-    meta: `樓層：${fObj.name} (${fObj.src})<br/>跨度：${len.toFixed(2)} m · 高程：EL. ${z.toFixed(2)}m<br/>斷面：深 ${Math.round(depth*1000)} × 寬 ${Math.round(width*1000)} mm`
-  });
+    meta: `樓層：${fObj.name} (${fObj.src})<br/>跨度：${len.toFixed(2)}m · 高程：EL. ${z.toFixed(2)}m<br/>斷面：深 ${Math.round(depth*1000)} × 寬 ${Math.round(width*1000)} mm`
+  }, 2.4);
+
+  // Generate 3D Bolted Connections on Steel Girders & Steel Floor Beams!
+  if (isH && len > 1.4) {
+    // Local beam axes in Three.js world:
+    // dirAlong = (cos(angY), 0, -sin(angY)); normalSide = (sin(angY), 0, cos(angY))
+    const dirAlong = new THREE.Vector3(Math.cos(angY), 0, -Math.sin(angY));
+    const normSide = new THREE.Vector3(Math.sin(angY), 0, Math.cos(angY));
+    const qBeam = new THREE.Quaternion().setFromAxisAngle(UP_Y, angY);
+    const pStart = new THREE.Vector3(x1, zCenter, -y1);
+
+    if (btype === 'sg') {
+      // S1.34 Moment Connection at both column-face ends (inset 0.52m from grid center)
+      const inset = Math.min(0.55, len * 0.22);
+      for (const dEnd of [inset, len - inset]) {
+        const jCenter = pStart.clone().addScaledVector(dirAlong, dEnd);
+        // Pick 8F Grid 2-C joint (-4.0, ~27.4, 5.575) as our showcase joint!
+        if (fid === '8F' && Math.abs(jCenter.x - (-4.0)) < 1.2 && Math.abs(jCenter.z - (-(-5.575))) < 1.5) {
+          showcaseJointTarget.copy(jCenter);
+        }
+        // Web shear plate (both sides of web) + 2x4 M25 A490 bolts (75mm pitch)
+        const webH = Math.max(0.24, depth * 0.66);
+        const webL = 0.22;
+        for (const sgn of [-1, 1]) {
+          const wPos = jCenter.clone().addScaledVector(normSide, sgn * 0.022);
+          const exp = normSide.clone().multiplyScalar(sgn * 0.34);
+          addPlate(wPos, qBeam, new THREE.Vector3(webL, webH, 0.020), exp, fIdx);
+        }
+        const nRows = depth >= 0.60 ? 4 : 3;
+        for (const rAlong of [-0.045, 0.045]) {
+          for (let r = 0; r < nRows; r++) {
+            const ry = ((r - (nRows - 1) / 2) / Math.max(1, nRows - 1)) * (webH * 0.72);
+            const bPos = jCenter.clone().addScaledVector(dirAlong, rAlong);
+            bPos.y += ry;
+            addBolt(bPos, normSide, 1.0, normSide.clone().multiplyScalar(0.58), fIdx);
+          }
+        }
+        // Top & Bottom Flange Splice Plates + 2x2 vertical M25 A490 bolts
+        for (const fSgn of [-1, 1]) {
+          const fy = jCenter.y + fSgn * (depth / 2 + 0.012);
+          const fPos = new THREE.Vector3(jCenter.x, fy, jCenter.z);
+          const expF = new THREE.Vector3(0, fSgn * 0.32, 0);
+          addPlate(fPos, qBeam, new THREE.Vector3(0.28, 0.020, width * 1.04), expF, fIdx);
+          for (const rAlong of [-0.065, 0.065]) {
+            for (const rSide of [-width * 0.30, width * 0.30]) {
+              const bp = fPos.clone().addScaledVector(dirAlong, rAlong).addScaledVector(normSide, rSide);
+              addBolt(bp, new THREE.Vector3(0, fSgn, 0), 0.95, expF.clone().multiplyScalar(1.75), fIdx);
+            }
+          }
+        }
+      }
+    } else if (btype === 'sb') {
+      // S1.31 / S4.18 Shear Tab Connection at both ends of secondary steel floor beams
+      const inset = Math.min(0.22, len * 0.16);
+      for (const dEnd of [inset, len - inset]) {
+        const jCenter = pStart.clone().addScaledVector(dirAlong, dEnd);
+        const webH = Math.max(0.18, depth * 0.64);
+        const exp = normSide.clone().multiplyScalar(0.28);
+        addPlate(jCenter.clone().addScaledVector(normSide, 0.018), qBeam, new THREE.Vector3(0.15, webH, 0.018), exp, fIdx);
+        for (let r = 0; r < 3; r++) {
+          const ry = (r - 1) * (webH * 0.30);
+          const bp = jCenter.clone();
+          bp.y += ry;
+          addBolt(bp, normSide, 0.88, exp.clone().multiplyScalar(1.7), fIdx);
+        }
+      }
+    }
+  }
 }
 
-// 3. Build Braces & Fluid Viscous Dampers (S402, S403, S406, S407)
-const cylGeo = new THREE.CylinderGeometry(0.18, 0.18, 1.35, 12);
+// 3. Build Braces, Fluid Viscous Dampers, Gusset Plates & Clevis Pins (S4.11 / S402~S407)
+const cylGeo = new THREE.CylinderGeometry(0.19, 0.19, 1.35, 14);
+const pistonGeo = new THREE.CylinderGeometry(0.085, 0.085, 2.1, 10);
 for (const br of DATA.braces) {
   const [x1, y1, z1, x2, y2, z2, gname, hasDamper, fid, lbl] = br;
   const p1 = toV3(x1, y1, z1);
@@ -518,51 +759,108 @@ for (const br of DATA.braces) {
   const dir = new THREE.Vector3().subVectors(p2, p1);
   const len = dir.length();
   if (len < 0.5) continue;
+  const dirN = dir.clone().normalize();
   const fIdx = floorIndexMap[fid] ?? 6;
   const grp = new THREE.Group();
   const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
   grp.position.copy(mid);
-  grp.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir.clone().normalize());
+  const qBr = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), dirN);
+  grp.quaternion.copy(qBr);
 
-  const strut = new THREE.Mesh(createHBeamGeo(len, 0.30, 0.30), MATS.brace);
+  const strut = new THREE.Mesh(createHBeamGeo(len * 0.86, 0.30, 0.30), MATS.brace);
   grp.add(strut);
 
   if (hasDamper) {
     const damp = new THREE.Mesh(cylGeo, MATS.damper);
     damp.rotation.z = Math.PI / 2;
     grp.add(damp);
+    const pist = new THREE.Mesh(pistonGeo, MATS.pinSteel);
+    pist.rotation.z = Math.PI / 2;
+    grp.add(pist);
   }
+
+  // Plane out-of-plane normal for gusset bolts & FVD pins
+  const horiz = new THREE.Vector3(dirN.x, 0, dirN.z);
+  const outNorm = (horiz.lengthSq() > 0.001)
+    ? new THREE.Vector3(-horiz.z, 0, horiz.x).normalize()
+    : new THREE.Vector3(0, 0, 1);
+
+  // Gusset plates + 5 M25 A490 bolts at both ends of brace + cylindrical pin at damper clevis
+  for (const endT of [0.10, 0.90]) {
+    const gPos = p1.clone().lerp(p2, endT);
+    const exp = outNorm.clone().multiplyScalar(0.35);
+    addPlate(gPos, qBr, new THREE.Vector3(0.58, 0.44, 0.026), exp, fIdx, true);
+    for (let k = -2; k <= 2; k++) {
+      const bp = gPos.clone().addScaledVector(dirN, k * 0.09);
+      addBolt(bp, outNorm, 1.05, exp.clone().multiplyScalar(1.75), fIdx);
+    }
+  }
+  if (hasDamper) {
+    // High-strength FVD Clevis Pins (S4.11 插銷) at both ends of viscous damper cylinder
+    for (const dOff of [-0.82, 0.82]) {
+      const pinPos = mid.clone().addScaledVector(dirN, dOff);
+      addPin(pinPos, outNorm, 0.42, 0.055, outNorm.clone().multiplyScalar(0.50), fIdx);
+    }
+  }
+
   const fObj = DATA.floors[fIdx];
-  // Put info on strut so tapping works
   strut.userData.info = {
-    cat: '耐震阻尼器斜撐 (FVD + BR1)',
+    cat: '耐震阻尼斜撐 + 插銷節點板 (S4.11)',
     title: lbl,
-    meta: `軸線：${gname} · 樓層區間：${fObj.name}<br/>斜撐斷面：RH 300x305x15x15 ＋ 液體黏滯阻尼器 (FVD)<br/>斜撐長度：${len.toFixed(2)} m`
+    meta: `軸線：${gname} · 樓層：${fObj.name}<br/>斜撐：RH 300x305 ＋ 液體黏滯阻尼器 (FVD)<br/>接合：Gusset 節點板 + M25 A490 螺栓群 + 雙端高精度圓形插銷 (Pin)`
   };
   pickables.push(strut);
-  registerObj(grp, fIdx, 'brace', null);
+  registerObj(grp, fIdx, 'brace', 4, null, 1.8);
 }
 
-// 4. Build Floor Slabs with Holes
+// Build InstancedMeshes for All Plates, Gussets, Hex Bolts & Clevis Pins (Only 4 Draw Calls Total!)
+const instGroups = [];
+function buildInstanced(records, geo, mat, infoLabel) {
+  if (!records.length) return null;
+  const im = new THREE.InstancedMesh(geo, mat, records.length);
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  im.frustumCulled = false;
+  im.userData.info = infoLabel;
+  pickables.push(im);
+  LAYER_GROUPS.bolts.add(im);
+  instGroups.push({ mesh: im, records });
+  return im;
+}
+
+buildInstanced(plateRecords, new THREE.BoxGeometry(1, 1, 1), MATS.splicePl, {
+  cat: '鋼構續接板 / 剪力接合板 (S1.31~S1.34)',
+  title: 'ASTM A572 GR 50 高強度接合鋼板',
+  meta: `包含：梁柱抗彎翼板/腹板接合板 (16~20mm)、主次梁腹板剪力板、以及箱型鋼柱四面工地續接夾板 (S1.32)。<br/>全棟共 ${plateRecords.length.toLocaleString()} 片接合鋼板。`
+});
+buildInstanced(gussetRecords, new THREE.BoxGeometry(1, 1, 1), MATS.gussetPl, {
+  cat: '阻尼斜撐節點板 (S4.11)',
+  title: '耐震斜撐 Gusset Plate 節點接合板',
+  meta: `材質：ASTM A572 GR 50 (25~28mm 厚)，連接箱型柱、H型鋼大梁與耐震阻尼斜撐。`
+});
+buildInstanced(boltRecords, createHexBoltAssemblyGeo(), MATS.boltHex, {
+  cat: '高強度摩阻螺栓 (S1.31 / S1.34)',
+  title: 'M25 A490-SC 高強度六角螺栓組 (含螺帽與雙華司)',
+  meta: `規格：M25 ASTM A490-SC 摩阻型接合，雙排標準間距 75mm，待高強度螺栓鎖緊後施作填角焊。<br/>全棟共實作 ${boltRecords.length.toLocaleString()} 顆立體六角螺栓！`
+});
+buildInstanced(pinRecords, new THREE.CylinderGeometry(1, 1, 1, 14), MATS.pinSteel, {
+  cat: '阻尼器耳板插銷 (S4.11 Note 2 & 5)',
+  title: '液體黏滯阻尼器 (FVD) 高精度圓形插銷 (Pin)',
+  meta: `阻尼斜撐兩端專用插銷與圓形墊片，插銷孔徑公差 -0.00mm / +0.30mm (詳 S4.11 / XS4-NOTE)。`
+});
+
+// 4. Build Floor Slabs
 function makePolyShape(pts) {
   const s = new THREE.Shape();
-  pts.forEach((p, i) => {
-    // Shape in XY, then rotateX(-PI/2) -> Three (x, 0, -y) matches our toV3!
-    if (i === 0) s.moveTo(p[0], p[1]);
-    else s.lineTo(p[0], p[1]);
-  });
+  pts.forEach((p, i) => { if (i === 0) s.moveTo(p[0], p[1]); else s.lineTo(p[0], p[1]); });
   s.closePath();
   return s;
 }
-
 for (const sl of DATA.slabs) {
   if (!sl.polygon || sl.polygon.length < 3) continue;
   const fIdx = floorIndexMap[sl.floorId] ?? 0;
   const shape = makePolyShape(sl.polygon);
   if (sl.holes) {
-    for (const h of sl.holes) {
-      if (h.length >= 3) shape.holes.push(makePolyShape(h));
-    }
+    for (const h of sl.holes) if (h.length >= 3) shape.holes.push(makePolyShape(h));
   }
   const geo = new THREE.ExtrudeGeometry(shape, { depth: sl.thickness, bevelEnabled: false });
   geo.rotateX(-Math.PI / 2);
@@ -570,14 +868,15 @@ for (const sl of DATA.slabs) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.y = sl.z - sl.thickness;
   const fObj = DATA.floors[fIdx];
-  registerObj(mesh, fIdx, 'slab', {
+  registerObj(mesh, fIdx, 'slab', 5, {
     cat: sl.type === 'raft' ? '筏基大底版' : '樓層結構樓板',
     title: `${fObj.name} 樓板`,
-    meta: `高程：T.O.C EL. ${sl.z.toFixed(2)}m · 版厚：${Math.round(sl.thickness*1000)} mm<br/>來源圖號：${fObj.src}`
-  });
+    meta: `高程：T.O.C EL. ${sl.z.toFixed(2)}m · 版厚：${Math.round(sl.thickness*1000)} mm (${fObj.src})`
+  }, 0.8);
 }
 
-// 5. Build 800mm Diaphragm Wall (14-vertex continuous perimeter wall)
+// 5. Build 800mm Diaphragm Wall
+let diaphragmObj = null;
 if (DATA.diaphragm && DATA.diaphragm.outer && DATA.diaphragm.outer.length >= 3) {
   const pts = DATA.diaphragm.outer;
   const h = DATA.diaphragm.z1 - DATA.diaphragm.z0;
@@ -592,85 +891,61 @@ if (DATA.diaphragm && DATA.diaphragm.outer && DATA.diaphragm.outer.length >= 3) 
     seg.position.set((a[0] + b[0]) / 2, (DATA.diaphragm.z0 + DATA.diaphragm.z1) / 2, -(a[1] + b[1]) / 2);
     seg.rotation.y = Math.atan2(dy, dx);
     seg.userData.info = {
-      cat: '地下擋土結構',
+      cat: '地下擋土連續壁 (逆打第一階段)',
       title: DATA.diaphragm.label,
-      meta: `厚度：800 mm · 模型顯示範圍 EL. ${DATA.diaphragm.z0}m ~ +${DATA.diaphragm.z1}m<br/>來源圖號：S251~S255, S301~S306`
+      meta: `厚度：800 mm · 逆打準備期先行施作並敲除頂部 80cm 劣質混凝土 (詳 S3.22)`
     };
     pickables.push(seg);
     dGrp.add(seg);
   }
-  registerObj(dGrp, 0, 'diaphragm', null);
+  diaphragmObj = dGrp;
+  LAYER_GROUPS.diaphragm.add(dGrp);
 }
 
-// 6. Build Core Shear Walls
+// 6. Core Shear Walls & 7. Central Stair Core
 for (const w of DATA.walls) {
   const [x1, y1, x2, y2, z0, z1, thk, fid, lbl] = w;
   const dx = x2 - x1, dy = y2 - y1;
-  const len = Math.hypot(dx, dy);
-  const h = z1 - z0;
   const fIdx = floorIndexMap[fid] ?? 0;
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, h, thk), MATS.wall);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(dx, dy), z1 - z0, thk), MATS.wall);
   mesh.position.set((x1 + x2) / 2, (z0 + z1) / 2, -(y1 + y2) / 2);
   mesh.rotation.y = Math.atan2(dy, dx);
-  registerObj(mesh, fIdx, 'wall', {
-    cat: '核心剪力牆',
-    title: `${lbl} (${fid})`,
-    meta: `牆厚：${Math.round(thk*1000)} mm · 高程：EL. ${z0.toFixed(2)}m ~ ${z1.toFixed(2)}m`
-  });
+  registerObj(mesh, fIdx, 'wall', 4, {
+    cat: '核心剪力牆', title: `${lbl} (${fid})`,
+    meta: `牆厚：${Math.round(thk*1000)} mm · EL. ${z0.toFixed(2)}m ~ ${z1.toFixed(2)}m`
+  }, 1.2);
 }
 
-// 7. Build Central Stair Core (Stepped Dog-leg Flights + Mid-Landings)
 for (const st of DATA.stairs) {
   const fIdx = floorIndexMap[st.floorId] ?? 0;
-  const grp = new THREE.Group();
   const h = st.z1 - st.z0;
-  const wTotal = st.x2 - st.x1;
-  const wFlight = wTotal * 0.44;
-  const yLen = (st.y2 - st.y1) * 0.72;
-  const zMid = st.z0 + h / 2;
-  const stepsPerFlight = 8;
-  const stepGeos = [];
-  // Flight 1 (West half going North)
-  for (let i = 0; i < stepsPerFlight; i++) {
-    const t = (i + 0.5) / stepsPerFlight;
-    const sz = st.z0 + t * (h / 2);
-    const sy = st.y1 + 0.6 + t * yLen;
-    const g = new THREE.BoxGeometry(wFlight, h / (2 * stepsPerFlight) + 0.12, yLen / stepsPerFlight + 0.05);
-    g.translate(st.x1 + wFlight / 2, sz, -sy);
-    stepGeos.push(g);
+  const wTotal = st.x2 - st.x1, wFlight = wTotal * 0.44, yLen = (st.y2 - st.y1) * 0.72, zMid = st.z0 + h / 2;
+  const steps = 8, geos = [];
+  for (let i = 0; i < steps; i++) {
+    const t = (i + 0.5) / steps;
+    geos.push(new THREE.BoxGeometry(wFlight, h / (2 * steps) + 0.12, yLen / steps + 0.05)
+      .translate(st.x1 + wFlight / 2, st.z0 + t * (h / 2), -(st.y1 + 0.6 + t * yLen)));
   }
-  // Mid-landing (North)
-  const land = new THREE.BoxGeometry(wTotal, 0.22, 1.1);
-  land.translate((st.x1 + st.x2) / 2, zMid, -(st.y2 - 0.55));
-  stepGeos.push(land);
-  // Flight 2 (East half returning South)
-  for (let i = 0; i < stepsPerFlight; i++) {
-    const t = (i + 0.5) / stepsPerFlight;
-    const sz = zMid + t * (h / 2);
-    const sy = st.y2 - 1.1 - t * yLen;
-    const g = new THREE.BoxGeometry(wFlight, h / (2 * stepsPerFlight) + 0.12, yLen / stepsPerFlight + 0.05);
-    g.translate(st.x2 - wFlight / 2, sz, -sy);
-    stepGeos.push(g);
+  geos.push(new THREE.BoxGeometry(wTotal, 0.22, 1.1).translate((st.x1 + st.x2) / 2, zMid, -(st.y2 - 0.55)));
+  for (let i = 0; i < steps; i++) {
+    const t = (i + 0.5) / steps;
+    geos.push(new THREE.BoxGeometry(wFlight, h / (2 * steps) + 0.12, yLen / steps + 0.05)
+      .translate(st.x2 - wFlight / 2, zMid + t * (h / 2), -(st.y2 - 1.1 - t * yLen)));
   }
-  const mesh = new THREE.Mesh(mergeGeos(stepGeos), MATS.stair);
-  registerObj(mesh, fIdx, 'stair', {
-    cat: '樓梯核心',
-    title: st.label,
-    meta: `高程：EL. ${st.z0.toFixed(2)}m → ${st.z1.toFixed(2)}m (層高 ${h.toFixed(2)}m)<br/>來源圖號：S-STAIR / S704 / S430`
-  });
+  const mesh = new THREE.Mesh(mergeGeos(geos), MATS.stair);
+  registerObj(mesh, fIdx, 'stair', 4, {
+    cat: '樓梯核心', title: st.label,
+    meta: `高程：EL. ${st.z0.toFixed(2)}m → ${st.z1.toFixed(2)}m (S704 / S430)`
+  }, 1.2);
 }
 
-// 8. Build 2F West-Wing Swimming Pool (S202 + S415 + S416)
+// 8. 2F West Swimming Pool
 {
   const p = DATA.pool;
   const fIdx = floorIndexMap[p.floorId] ?? 6;
   const grp = new THREE.Group();
-  const pw = p.x2 - p.x1, pl = p.y2 - p.y1;
-  const ph = p.zTop - p.zBottom;
-  const cx = (p.x1 + p.x2) / 2, cy = (p.y1 + p.y2) / 2;
-  const t = p.wallThk;
-
-  // Pool structural basin (bottom + 4 walls)
+  const pw = p.x2 - p.x1, pl = p.y2 - p.y1, ph = p.zTop - p.zBottom;
+  const cx = (p.x1 + p.x2) / 2, cy = (p.y1 + p.y2) / 2, t = p.wallThk;
   const parts = [
     new THREE.BoxGeometry(pw + t*2, 0.35, pl + t*2).translate(cx, p.zBottom - 0.175, -cy),
     new THREE.BoxGeometry(t, ph, pl + t*2).translate(p.x1 - t/2, p.zBottom + ph/2, -cy),
@@ -680,126 +955,284 @@ for (const st of DATA.stairs) {
   ];
   const basin = new THREE.Mesh(mergeGeos(parts), MATS.poolWall);
   basin.userData.info = {
-    cat: '2F 西側游泳池結構',
-    title: p.label,
-    meta: `池體尺寸：寬 ${pw.toFixed(2)}m × 長 ${pl.toFixed(2)}m × 深 ${ph.toFixed(2)}m<br/>池底 EL. +${p.zBottom}m · 池面 EL. +${p.zTop}m<br/>下層支承：BOX 400x300 鋼柱 + BH 700x350 / RH 400x200 鋼梁`
+    cat: '2F 西側游泳池結構', title: p.label,
+    meta: `尺寸：寬 ${pw.toFixed(2)}m × 長 ${pl.toFixed(2)}m × 深 ${ph.toFixed(2)}m · EL. +${p.zBottom}m ~ +${p.zTop}m`
   };
-  pickables.push(basin);
-  grp.add(basin);
-
-  // Shimmering translucent pool water
+  pickables.push(basin); grp.add(basin);
   const waterH = p.zWater - p.zBottom;
   const water = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.06, waterH, pl - 0.06), MATS.poolWater);
-  water.position.set(cx, p.zBottom + waterH / 2, -cy);
-  grp.add(water);
-
-  // Steel support grillage beams under pool bottom (S415/S416)
+  water.position.set(cx, p.zBottom + waterH / 2, -cy); grp.add(water);
   for (let i = 0; i <= 4; i++) {
     const yy = p.y1 + (pl * i) / 4;
     const bm = new THREE.Mesh(createHBeamGeo(pw + 0.6, 0.50, 0.25), MATS.sg);
-    bm.position.set(cx, p.zBottom - 0.55, -yy);
-    grp.add(bm);
+    bm.position.set(cx, p.zBottom - 0.55, -yy); grp.add(bm);
   }
-  registerObj(grp, fIdx, 'pool', null);
+  registerObj(grp, fIdx, 'pool', 5, null, 2.0);
 }
 
-// 9. Build Roof Antenna Base (S705: EL +72.90m -> +78.90m + Mast)
+// 9. Roof Antenna Base (S705)
 {
   const a = DATA.antenna;
   const fIdx = floorIndexMap[a.floorId] ?? (DATA.floors.length - 1);
   const grp = new THREE.Group();
-  const aw = a.x2 - a.x1, al = a.y2 - a.y1;
-  const cx = (a.x1 + a.x2) / 2, cy = (a.y1 + a.y2) / 2;
-  const h = a.zTop - a.zBase;
-
-  // 4 corner 400x400 concrete pedestals + upper steel frame (RH 588x300 & RH 400x200)
-  const corners = [[a.x1, a.y1], [a.x2, a.y1], [a.x2, a.y2], [a.x1, a.y2]];
-  for (const [x, y] of corners) {
+  const aw = a.x2 - a.x1, al = a.y2 - a.y1, cx = (a.x1 + a.x2) / 2, cy = (a.y1 + a.y2) / 2, h = a.zTop - a.zBase;
+  for (const [x, y] of [[a.x1, a.y1], [a.x2, a.y1], [a.x2, a.y2], [a.x1, a.y2]]) {
     const col = new THREE.Mesh(new THREE.BoxGeometry(0.42, h, 0.42), MATS.antConc);
-    col.position.set(x, a.zBase + h / 2, -y);
-    grp.add(col);
+    col.position.set(x, a.zBase + h / 2, -y); grp.add(col);
   }
-  // Two horizontal steel ring levels (zMid & zTop)
   for (const zl of [a.zMid, a.zTop]) {
-    const b1 = new THREE.Mesh(createHBeamGeo(aw, 0.45, 0.22), MATS.antenna);
-    b1.position.set(cx, zl, -a.y1); grp.add(b1);
-    const b2 = new THREE.Mesh(createHBeamGeo(aw, 0.45, 0.22), MATS.antenna);
-    b2.position.set(cx, zl, -a.y2); grp.add(b2);
-    const b3 = new THREE.Mesh(createHBeamGeo(al, 0.45, 0.22), MATS.antenna);
-    b3.position.set(a.x1, zl, -cy); b3.rotation.y = Math.PI / 2; grp.add(b3);
-    const b4 = new THREE.Mesh(createHBeamGeo(al, 0.45, 0.22), MATS.antenna);
-    b4.position.set(a.x2, zl, -cy); b4.rotation.y = Math.PI / 2; grp.add(b4);
+    const b1 = new THREE.Mesh(createHBeamGeo(aw, 0.45, 0.22), MATS.antenna); b1.position.set(cx, zl, -a.y1); grp.add(b1);
+    const b2 = new THREE.Mesh(createHBeamGeo(aw, 0.45, 0.22), MATS.antenna); b2.position.set(cx, zl, -a.y2); grp.add(b2);
+    const b3 = new THREE.Mesh(createHBeamGeo(al, 0.45, 0.22), MATS.antenna); b3.position.set(a.x1, zl, -cy); b3.rotation.y = Math.PI / 2; grp.add(b3);
+    const b4 = new THREE.Mesh(createHBeamGeo(al, 0.45, 0.22), MATS.antenna); b4.position.set(a.x2, zl, -cy); b4.rotation.y = Math.PI / 2; grp.add(b4);
   }
-  // Cross beams at top supporting central mast
-  const cr1 = new THREE.Mesh(createHBeamGeo(aw, 0.588, 0.30), MATS.antenna);
-  cr1.position.set(cx, a.zTop, -cy); grp.add(cr1);
-  const cr2 = new THREE.Mesh(createHBeamGeo(al, 0.588, 0.30), MATS.antenna);
-  cr2.position.set(cx, a.zTop, -cy); cr2.rotation.y = Math.PI / 2; grp.add(cr2);
-
-  // Central antenna mast + crown rings
+  const cr1 = new THREE.Mesh(createHBeamGeo(aw, 0.588, 0.30), MATS.antenna); cr1.position.set(cx, a.zTop, -cy); grp.add(cr1);
+  const cr2 = new THREE.Mesh(createHBeamGeo(al, 0.588, 0.30), MATS.antenna); cr2.position.set(cx, a.zTop, -cy); cr2.rotation.y = Math.PI / 2; grp.add(cr2);
   const mastH = a.zMastTop - a.zBase;
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.28, mastH, 14), MATS.antenna);
   mast.position.set(cx, a.zBase + mastH / 2, -cy);
   mast.userData.info = {
-    cat: '屋頂天線基座 (S705)',
-    title: a.label,
-    meta: `鋼構框架：RH 588x300x12x20 & RH 400x200x8x13<br/>基座頂部：EL. +${a.zTop}m · 天線頂端：EL. +${a.zMastTop}m`
+    cat: '屋頂天線基座 (S705)', title: a.label,
+    meta: `鋼構：RH 588x300 & RH 400x200 · 基座頂 EL. +${a.zTop}m · 塔尖 EL. +${a.zMastTop}m`
   };
-  pickables.push(mast);
-  grp.add(mast);
-
-  registerObj(grp, fIdx, 'antenna', null);
+  pickables.push(mast); grp.add(mast);
+  registerObj(grp, fIdx, 'antenna', 5, null, 3.0);
 }
 
-// 10. Build 3D Structural Gridlines & Ground Plane (EL. 0.0m)
+// 10. Gridlines, Ground Plane & Excavation Soil Indicator Plane
+let excavPlane = null;
 {
   const g = DATA.grids;
   const gridGrp = LAYER_GROUPS.grid;
-  const lineMat = new THREE.LineBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.45 });
   const pts = [];
-  for (const gx of g.x) {
-    pts.push(new THREE.Vector3(gx.pos, 0.05, -g.yMin), new THREE.Vector3(gx.pos, 0.05, -g.yMax));
-  }
-  for (const gy of g.y) {
-    pts.push(new THREE.Vector3(g.xMin, 0.05, -gy.pos), new THREE.Vector3(g.xMax, 0.05, -gy.pos));
-  }
-  const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
-  gridGrp.add(new THREE.LineSegments(lineGeo, lineMat));
+  for (const gx of g.x) pts.push(new THREE.Vector3(gx.pos, 0.05, -g.yMin), new THREE.Vector3(gx.pos, 0.05, -g.yMax));
+  for (const gy of g.y) pts.push(new THREE.Vector3(g.xMin, 0.05, -gy.pos), new THREE.Vector3(g.xMax, 0.05, -gy.pos));
+  gridGrp.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.45 })));
 
-  // Subtle ground plane at EL 0.0m
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(90, 90),
-    new THREE.MeshBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false })
-  );
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(90, 90),
+    new THREE.MeshBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
   ground.rotation.x = -Math.PI / 2;
-  ground.position.y = 0.0;
   gridGrp.add(ground);
 
-  // Axis label sprites
+  // Underground excavation plane indicator (shown during Top-Down construction animation)
+  excavPlane = new THREE.Mesh(new THREE.PlaneGeometry(42, 46),
+    new THREE.MeshBasicMaterial({ color: 0x92400e, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }));
+  excavPlane.rotation.x = -Math.PI / 2;
+  excavPlane.visible = false;
+  scene.add(excavPlane);
+
   function makeLabel(text, x, z) {
-    const cv = document.createElement('canvas');
-    cv.width = 96; cv.height = 96;
+    const cv = document.createElement('canvas'); cv.width = 96; cv.height = 96;
     const ctx = cv.getContext('2d');
-    ctx.fillStyle = 'rgba(15,23,42,0.85)';
-    ctx.beginPath(); ctx.arc(48, 48, 36, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(15,23,42,0.85)'; ctx.beginPath(); ctx.arc(48, 48, 36, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 4; ctx.stroke();
-    ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 34px sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(text, 48, 50);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true }));
-    sp.position.set(x, 0.8, z);
-    sp.scale.set(2.4, 2.4, 1);
-    gridGrp.add(sp);
+    sp.position.set(x, 0.8, z); sp.scale.set(2.4, 2.4, 1); gridGrp.add(sp);
   }
   for (const gx of g.x) makeLabel(gx.label, gx.pos, -g.yMax - 1.8);
-  for (const gy of g.y) {
-    if (['A','B','C','C5','D','E','F'].includes(gy.label)) makeLabel(gy.label, g.xMin - 1.8, -gy.pos);
+  for (const gy of g.y) if (['A','B','C','C5','D','E','F'].includes(gy.label)) makeLabel(gy.label, g.xMin - 1.8, -gy.pos);
+}
+
+// =========================================================================
+// CONSTRUCTION SEQUENCE SCHEDULE (S3.22 / S3.23 逆打施工 vs 順打逐層)
+// =========================================================================
+// Floor indices: 0=RAFT, 1=B4F, 2=B3F, 3=B2F, 4=B1F, 5=1F, 6=2F, 7=3F,
+// 8=4F..21=17F, 22=R1(RF), 23=R2(PH2), 24=R3(PH3), 25=PR(PHF)
+const TOPDOWN_WINDOWS = {
+  // Underground excavated TOP-DOWN simultaneously with superstructure!
+  4: [0.22, 0.34], // B1F (with 2F~3F)
+  3: [0.36, 0.50], // B2F (with 4F~9F)
+  2: [0.54, 0.68], // B3F (with 10F~15F)
+  1: [0.72, 0.82], // B4F (with 16F~RF)
+  0: [0.79, 0.89], // RAFT foundation beams & bottom slab
+  // Superstructure erected BOTTOM-UP starting from 1F!
+  5: [0.12, 0.22], // 1F first!
+  6: [0.22, 0.30], // 2F + Pool
+  7: [0.28, 0.36], // 3F
+};
+// 4F (idx 8) .. 9F (idx 13) during [0.36, 0.54]
+for (let i = 8; i <= 13; i++) {
+  const s = 0.36 + ((i - 8) / 6) * 0.15;
+  TOPDOWN_WINDOWS[i] = [s, s + 0.045];
+}
+// 10F (idx 14) .. 15F (idx 19) during [0.54, 0.72]
+for (let i = 14; i <= 19; i++) {
+  const s = 0.54 + ((i - 14) / 6) * 0.15;
+  TOPDOWN_WINDOWS[i] = [s, s + 0.045];
+}
+// 16F (20), 17F (21), R1/RF (22) during [0.72, 0.88]
+TOPDOWN_WINDOWS[20] = [0.72, 0.78];
+TOPDOWN_WINDOWS[21] = [0.77, 0.83];
+TOPDOWN_WINDOWS[22] = [0.82, 0.88];
+// Penthouse R2 (23), R3 (24), PR + Antenna (25) during [0.88, 0.99]
+TOPDOWN_WINDOWS[23] = [0.88, 0.93];
+TOPDOWN_WINDOWS[24] = [0.92, 0.96];
+TOPDOWN_WINDOWS[25] = [0.95, 0.995];
+
+const TOPDOWN_STAGES = [
+  { maxP: 0.12, badge: '準備工程 (S3.22)', excav: -0.2, camY: -5,
+    desc: '施作 800mm 地下連續壁，並先行打設全棟地下「逆打鋼柱」（柱頂 EL.+1.4m 內灌漿）。' },
+  { maxP: 0.22, badge: '逆打步驟一~二 (S3.22)', excav: -1.2, camY: 2,
+    desc: '淺挖至 EL.-1.2m，先行施作「1FL 結構梁版」作為地下室逆打支撐頂版。' },
+  { maxP: 0.36, badge: '逆打步驟三~四 (S3.22)', excav: -5.0, camY: 6,
+    desc: '【地下】向下開挖施作 B1FL 無梁版 ∥ 【地上】同步吊裝 2F~3F 鋼骨、螺栓鎖固與西側游泳池。' },
+  { maxP: 0.54, badge: '逆打步驟五~六 (S3.22)', excav: -8.2, camY: 18,
+    desc: '【地下】開挖施作 B2FL 結構 ∥ 【地上】同步向上吊裝 4F~9F 箱型鋼柱、H型鋼梁、M25螺栓與阻尼斜撐。' },
+  { maxP: 0.72, badge: '逆打步驟七~八 (S3.23)', excav: -11.4, camY: 34,
+    desc: '【地下】開挖施作 B3FL 結構 ∥ 【地上】同步向上吊裝 10F~15F 鋼骨框架、剪力板螺栓與黏滯阻尼器。' },
+  { maxP: 0.89, badge: '逆打步驟九~十三 (S3.23)', excav: -16.9, camY: 26,
+    desc: '【地下】深挖至 EL.-16.9m 完成 B4FL 與筏基 3.6m 大地梁 ∥ 【地上】同步吊裝至 16F~17F~RF 屋頂層。' },
+  { maxP: 1.01, badge: '屋突與天線竣工 (S2.14/S7.05)', excav: null, camY: 34,
+    desc: '吊裝 PH2 → PH3 → PHF 屋突箱型鋼構與屋頂天線基座（EL.+78.9m），全棟 26 層結構完工！' },
+];
+
+// Sub-phase offsets inside a floor's [t0, t1] window:
+// 0=col(0.0~0.28), 1=girder(0.18~0.48), 2=bolts(0.38~0.62), 3=secBeam(0.50~0.76), 4=brace/wall/stair(0.64~0.88), 5=slab/pool/ant(0.78~1.00)
+const SUB_RANGES = [
+  [0.00, 0.28],
+  [0.18, 0.48],
+  [0.38, 0.62],
+  [0.50, 0.76],
+  [0.64, 0.88],
+  [0.78, 1.00],
+];
+
+function getFloorWindow(fIdx, isTopDown) {
+  if (isTopDown) return TOPDOWN_WINDOWS[fIdx] || [0, 0.2];
+  const n = DATA.floors.length;
+  const s = (fIdx / n) * 0.94;
+  return [s, s + 0.06];
+}
+
+function getSubProgress(p, fIdx, subPhase, isTopDown, isSrcCol = false) {
+  if (p >= 0.999) return 1.0;
+  // In Top-Down mode, underground plunge steel/SRC columns are driven right after diaphragm wall in Stage 1 [0.05..0.12]!
+  if (isTopDown && isSrcCol && fIdx >= 1 && fIdx <= 4) {
+    return THREE.MathUtils.clamp((p - 0.05) / 0.07, 0, 1);
+  }
+  const [w0, w1] = getFloorWindow(fIdx, isTopDown);
+  const [s0, s1] = SUB_RANGES[subPhase] || [0, 1];
+  const a = w0 + s0 * (w1 - w0);
+  const b = w0 + s1 * (w1 - w0);
+  return THREE.MathUtils.clamp((p - a) / Math.max(0.0001, b - a), 0, 1);
+}
+
+// =========================================================
+// UNIFIED VISIBILITY, ANIMATION & BOLT EXPLODE UPDATER
+// =========================================================
+const state = {
+  minFloor: 0,
+  maxFloor: DATA.floors.length - 1,
+  singleFloor: 'ALL',
+  layers: { bolts:true, boxCol:true, srcCol:true, sg:true, sb:true, rcBeam:true, brace:true, slab:true, wall:true, stair:true, diaphragm:true, pool:true, antenna:true, grid:true },
+  animActive: false,
+  playing: false,
+  animP: 1.0,       // 0..1
+  topDown: true,    // true = S3.22 Top-Down, false = Bottom-Up
+  speed: 1.0,
+  autoFollow: true,
+  explode: 0.0,     // 0..1 bolt joint explode factor
+};
+
+const _m4 = new THREE.Matrix4();
+const _pos = new THREE.Vector3();
+const _scl = new THREE.Vector3();
+const _zeroScl = new THREE.Vector3(0, 0, 0);
+
+function updateSceneState() {
+  const lo = state.singleFloor === 'ALL' ? state.minFloor : Number(state.singleFloor);
+  const hi = state.singleFloor === 'ALL' ? state.maxFloor : Number(state.singleFloor);
+  const p = state.animActive ? state.animP : 1.0;
+
+  for (const [k, grp] of Object.entries(LAYER_GROUPS)) {
+    grp.visible = !!state.layers[k];
+  }
+
+  // 1. Diaphragm wall (Stage 1: [0.00 .. 0.07] in Top-Down)
+  if (diaphragmObj) {
+    const inFloor = (lo <= 4);
+    const dp = (!state.animActive) ? 1.0 : (state.topDown ? THREE.MathUtils.clamp(p / 0.07, 0, 1) : THREE.MathUtils.clamp(p / 0.05, 0, 1));
+    diaphragmObj.visible = inFloor && dp > 0.005;
+    if (diaphragmObj.visible) {
+      diaphragmObj.scale.y = dp;
+      diaphragmObj.position.y = (1 - dp) * DATA.diaphragm.z1;
+    }
+  }
+
+  // 2. Regular Structural Meshes (Columns, Beams, Braces, Slabs, Walls, Stairs, Pool, Antenna)
+  for (const item of animObjects) {
+    const inRange = (item.floorIdx >= lo && item.floorIdx <= hi);
+    if (!inRange) { item.obj.visible = false; continue; }
+    const isSrcCol = (item.layer === 'srcCol');
+    const sp = getSubProgress(p, item.floorIdx, item.subPhase, state.topDown, isSrcCol);
+    if (sp <= 0.001) {
+      item.obj.visible = false;
+      continue;
+    }
+    item.obj.visible = true;
+    const ease = 1 - Math.pow(1 - sp, 3);
+    if (item.subPhase === 0) {
+      // Columns grow smoothly
+      item.obj.scale.y = item.baseScaleY * Math.max(0.02, ease);
+      item.obj.position.y = item.baseY - (1 - ease) * (item.baseScaleY * 0.45);
+    } else {
+      // Beams / braces / slabs crane-drop smoothly into position
+      item.obj.position.y = item.baseY + (1 - ease) * item.dropH;
+    }
+  }
+
+  // 3. Instanced Bolted Connections (Plates, Gussets, M25 A490 Hex Bolts & Clevis Pins)
+  if (state.layers.bolts) {
+    const exp = state.explode;
+    for (const grp of instGroups) {
+      const recs = grp.records;
+      const im = grp.mesh;
+      for (let i = 0; i < recs.length; i++) {
+        const r = recs[i];
+        if (r.floorIdx < lo || r.floorIdx > hi) {
+          _m4.compose(r.pos, r.quat, _zeroScl);
+          im.setMatrixAt(i, _m4);
+          continue;
+        }
+        const bp = getSubProgress(p, r.floorIdx, 2, state.topDown, false);
+        if (bp <= 0.001) {
+          _m4.compose(r.pos, r.quat, _zeroScl);
+          im.setMatrixAt(i, _m4);
+          continue;
+        }
+        const ease = 1 - Math.pow(1 - bp, 3);
+        // During construction assembly (bp < 1), bolts slide inward from exploded position to lock tight!
+        const assemblySlide = (1 - ease) * 0.85;
+        const totalExp = exp + assemblySlide;
+        _pos.copy(r.pos).addScaledVector(r.expDir, totalExp);
+        _scl.copy(r.scale).multiplyScalar(0.35 + 0.65 * ease);
+        _m4.compose(_pos, r.quat, _scl);
+        im.setMatrixAt(i, _m4);
+      }
+      im.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  // 4. Excavation plane indicator during Top-Down animation
+  if (excavPlane) {
+    if (state.animActive && state.topDown && p > 0.01 && p < 0.89) {
+      const stg = TOPDOWN_STAGES.find(s => p <= s.maxP);
+      if (stg && stg.excav !== null) {
+        excavPlane.visible = true;
+        excavPlane.position.y = stg.excav;
+      } else excavPlane.visible = false;
+    } else {
+      excavPlane.visible = false;
+    }
   }
 }
 
-// Camera Presets with Smooth Tween
+// Camera Tween
 let camAnim = null;
-function moveCam(pos, target, dur = 600) {
+function moveCam(pos, target, dur = 650) {
   camAnim = {
     t0: performance.now(), dur,
     p0: camera.position.clone(), p1: new THREE.Vector3(...pos),
@@ -807,29 +1240,36 @@ function moveCam(pos, target, dur = 600) {
   };
 }
 
+// Showcase Joint Close-Up Camera Targets (on 8F Braced Core Corner)
+function getJointView(kind) {
+  const jt = showcaseJointTarget;
+  if (kind === 'splice') {
+    // 8F BOX column splice at z0 + 1.15m = 27.90 + 1.15 = 29.05m on Grid 2-C (-4.0, 29.05, 5.575)
+    return { pos: [-2.15, 29.35, 7.15], target: [-4.0, 29.05, 5.575] };
+  }
+  if (kind === 'gusset') {
+    // 8F Chevron Viscous Damper FVD + Pin + Gusset on Grid C (0.0, 29.7, 5.575)
+    return { pos: [0.0, 29.8, 8.3], target: [0.0, 29.6, 5.575] };
+  }
+  // Default: Moment Connection + Shear Tab at 8F Grid 2-C
+  return { pos: [jt.x + 1.75, jt.y + 0.55, jt.z + 1.75], target: [jt.x, jt.y, jt.z] };
+}
+
 const PRESETS = {
-  iso:     { pos: [62, 58, 72],    target: [0, 26, 0] },
-  above:   { pos: [54, 46, 58],    target: [0, 34, 0] },
-  below:   { pos: [38, -6, 44],    target: [0, -9, 0] },
-  pool:    { pos: [-26, 16, 18],   target: [-14.5, 5.2, 6.5] },
-  antenna: { pos: [20, 84, 22],    target: [0, 75, 0] },
-  top:     { pos: [0, 145, 0.1],   target: [0, 25, 0] },
+  iso:     { pos: [62, 58, 72],  target: [0, 26, 0] },
+  above:   { pos: [54, 46, 58],  target: [0, 34, 0] },
+  below:   { pos: [38, -6, 44],  target: [0, -9, 0] },
+  pool:    { pos: [-26, 16, 18], target: [-14.5, 5.2, 6.5] },
+  antenna: { pos: [20, 84, 22],  target: [0, 75, 0] },
 };
 
-// Initial Camera
 camera.position.set(...PRESETS.iso.pos);
 controls.target.set(...PRESETS.iso.target);
 controls.update();
 
-// UI State & Filtering
-const state = {
-  minFloor: 0,
-  maxFloor: DATA.floors.length - 1,
-  singleFloor: 'ALL',
-  layers: { boxCol:true, srcCol:true, sg:true, sb:true, rcBeam:true, brace:true, slab:true, wall:true, stair:true, diaphragm:true, pool:true, antenna:true, grid:true },
-  mode: 'solid',
-};
-
+// =========================================================
+// UI WIRING
+// =========================================================
 const slMin = document.getElementById('sl-min-floor');
 const slMax = document.getElementById('sl-max-floor');
 const selSingle = document.getElementById('sel-single-floor');
@@ -840,58 +1280,49 @@ const subStatus = document.getElementById('sub-status');
 DATA.floors.forEach((f, i) => {
   const opt = document.createElement('option');
   opt.value = String(i);
-  opt.textContent = `${f.name}  (EL. ${f.z >= 0 ? '+' : ''}${f.z.toFixed(2)}m · ${f.src})`;
+  opt.textContent = `${f.name} (EL. ${f.z >= 0 ? '+' : ''}${f.z.toFixed(2)}m · ${f.src})`;
   selSingle.appendChild(opt);
 });
 
-function applyVisibility() {
+function refreshFloorLabels() {
   const lo = state.singleFloor === 'ALL' ? state.minFloor : Number(state.singleFloor);
   const hi = state.singleFloor === 'ALL' ? state.maxFloor : Number(state.singleFloor);
-  for (const [k, grp] of Object.entries(LAYER_GROUPS)) {
-    grp.visible = !!state.layers[k];
-  }
-  for (const item of floorObjects) {
-    if (item.layer === 'diaphragm') {
-      item.obj.visible = (lo <= 4); // visible whenever basement is in range
-    } else {
-      item.obj.visible = (item.floorIdx >= lo && item.floorIdx <= hi);
-    }
-  }
   const fLo = DATA.floors[lo], fHi = DATA.floors[hi];
   valMin.textContent = `${fLo.id} (${fLo.z >= 0 ? '+' : ''}${fLo.z.toFixed(1)}m)`;
   valMax.textContent = `${fHi.id} (${fHi.z >= 0 ? '+' : ''}${fHi.z.toFixed(1)}m)`;
-  subStatus.textContent = (lo === hi)
-    ? `單層檢視：${fLo.name} · EL. ${fLo.z >= 0 ? '+' : ''}${fLo.z.toFixed(2)}m`
-    : `顯示區間：${fLo.id} ~ ${fHi.id} · EL. ${fLo.z.toFixed(1)}m ~ ${fHi.z >= 0 ? '+' : ''}${fHi.z.toFixed(1)}m`;
+  if (!state.animActive) {
+    subStatus.textContent = (lo === hi)
+      ? `單層：${fLo.name} · EL. ${fLo.z >= 0 ? '+' : ''}${fLo.z.toFixed(2)}m`
+      : `區間：${fLo.id} ~ ${fHi.id} · 含 ${boltRecords.length.toLocaleString()} 顆 M25 螺栓`;
+  }
 }
 
 slMax.addEventListener('input', () => {
   state.singleFloor = 'ALL'; selSingle.value = 'ALL';
   state.maxFloor = Number(slMax.value);
   if (state.maxFloor < state.minFloor) { state.minFloor = state.maxFloor; slMin.value = state.minFloor; }
-  applyVisibility();
+  refreshFloorLabels(); updateSceneState();
 });
 slMin.addEventListener('input', () => {
   state.singleFloor = 'ALL'; selSingle.value = 'ALL';
   state.minFloor = Number(slMin.value);
   if (state.minFloor > state.maxFloor) { state.maxFloor = state.minFloor; slMax.value = state.maxFloor; }
-  applyVisibility();
+  refreshFloorLabels(); updateSceneState();
 });
 selSingle.addEventListener('change', () => {
   state.singleFloor = selSingle.value;
-  applyVisibility();
+  refreshFloorLabels(); updateSceneState();
   if (state.singleFloor !== 'ALL') {
     const f = DATA.floors[Number(state.singleFloor)];
     moveCam([36, f.z + 18, 38], [0, f.z, 0]);
   }
 });
 
-// Slab opacity slider
+// Slab opacity
 const slSlabOp = document.getElementById('sl-slab-op');
 const valSlabOp = document.getElementById('val-slab-op');
 slSlabOp.addEventListener('input', () => {
-  const v = Number(slSlabOp.value) / 100;
-  MATS.slab.opacity = v;
+  MATS.slab.opacity = Number(slSlabOp.value) / 100;
   valSlabOp.textContent = `${slSlabOp.value}%`;
 });
 
@@ -901,11 +1332,11 @@ document.querySelectorAll('#layer-chips .chip').forEach(ch => {
     const lyr = ch.dataset.lyr;
     state.layers[lyr] = !state.layers[lyr];
     ch.classList.toggle('on', state.layers[lyr]);
-    applyVisibility();
+    updateSceneState();
   });
 });
 
-// Display mode buttons
+// Display modes
 document.querySelectorAll('.mbtn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.mbtn').forEach(b => b.classList.remove('active'));
@@ -914,51 +1345,194 @@ document.querySelectorAll('.mbtn').forEach(btn => {
     const isWire = (mode === 'wire');
     Object.values(MATS).forEach(m => { if (m !== MATS.highlight) m.wireframe = isWire; });
     if (mode === 'frame') {
-      state.layers.slab = false; state.layers.wall = false; state.layers.diaphragm = false;
+      state.layers.slab = false; state.layers.wall = false; state.layers.diaphragm = false; state.layers.bolts = true;
     } else if (mode === 'solid') {
-      state.layers.slab = true; state.layers.wall = true; state.layers.diaphragm = true;
+      state.layers.slab = true; state.layers.wall = true; state.layers.diaphragm = true; state.layers.bolts = true;
     }
-    document.querySelectorAll('#layer-chips .chip').forEach(ch => {
-      ch.classList.toggle('on', !!state.layers[ch.dataset.lyr]);
-    });
-    applyVisibility();
+    document.querySelectorAll('#layer-chips .chip').forEach(ch => ch.classList.toggle('on', !!state.layers[ch.dataset.lyr]));
+    updateSceneState();
   });
 });
 
-// Quick View Buttons
+// Bolt Joint Close-up & Explode Widget
+const boltWidget = document.getElementById('bolt-widget');
+const slExplode = document.getElementById('sl-explode');
+const valExplode = document.getElementById('val-explode');
+
+function openBoltCloseup(kind = 'moment') {
+  // Finish animation if mid-way so all joints are visible, and hide slabs temporarily for crystal-clear view of bolts!
+  state.playing = false; updatePlayBtn();
+  state.animActive = false; state.animP = 1.0;
+  state.singleFloor = 'ALL'; selSingle.value = 'ALL';
+  state.minFloor = 0; state.maxFloor = DATA.floors.length - 1;
+  slMin.value = 0; slMax.value = state.maxFloor;
+  state.layers.bolts = true;
+  MATS.slab.opacity = 0.10; slSlabOp.value = 10; valSlabOp.textContent = '10%';
+  boltWidget.classList.add('show');
+  animDock.classList.remove('show');
+  insCard.classList.remove('show');
+  updateSceneState();
+  const v = getJointView(kind);
+  moveCam(v.pos, v.target, 750);
+}
+
+slExplode.addEventListener('input', () => {
+  const pct = Number(slExplode.value);
+  state.explode = pct / 100;
+  valExplode.textContent = pct === 0 ? '鎖緊 0%' : `拆解 ${pct}%`;
+  updateSceneState();
+});
+document.getElementById('bw-close').addEventListener('click', () => {
+  boltWidget.classList.remove('show');
+  state.explode = 0; slExplode.value = 0; valExplode.textContent = '鎖緊 0%';
+  MATS.slab.opacity = 0.26; slSlabOp.value = 26; valSlabOp.textContent = '26%';
+  updateSceneState();
+});
+document.querySelectorAll('.bw-pill').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.bw-pill').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    const v = getJointView(b.dataset.jcam);
+    moveCam(v.pos, v.target, 600);
+  });
+});
+
+// Top Quick View Buttons & Bottom FABs
 document.querySelectorAll('.qbtn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.qbtn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     const k = btn.dataset.cam;
-    if (k === 'above') {
-      state.singleFloor = 'ALL'; selSingle.value = 'ALL';
-      state.minFloor = 5; state.maxFloor = DATA.floors.length - 1;
-      slMin.value = state.minFloor; slMax.value = state.maxFloor;
-      applyVisibility();
-    } else if (k === 'below') {
-      state.singleFloor = 'ALL'; selSingle.value = 'ALL';
-      state.minFloor = 0; state.maxFloor = 4;
-      slMin.value = state.minFloor; slMax.value = state.maxFloor;
-      applyVisibility();
-    } else if (k === 'iso') {
-      state.singleFloor = 'ALL'; selSingle.value = 'ALL';
-      state.minFloor = 0; state.maxFloor = DATA.floors.length - 1;
-      slMin.value = state.minFloor; slMax.value = state.maxFloor;
-      applyVisibility();
+    if (k === 'bolt') {
+      openBoltCloseup('moment');
+      return;
     }
+    boltWidget.classList.remove('show');
+    if (state.explode > 0) { state.explode = 0; slExplode.value = 0; valExplode.textContent = '鎖緊 0%'; }
+    state.singleFloor = 'ALL'; selSingle.value = 'ALL';
+    if (k === 'above') { state.minFloor = 5; state.maxFloor = DATA.floors.length - 1; }
+    else if (k === 'below') { state.minFloor = 0; state.maxFloor = 4; }
+    else { state.minFloor = 0; state.maxFloor = DATA.floors.length - 1; }
+    slMin.value = state.minFloor; slMax.value = state.maxFloor;
+    refreshFloorLabels(); updateSceneState();
     const p = PRESETS[k];
     if (p) moveCam(p.pos, p.target);
   });
 });
 
-// Mobile Drawer Toggle
-const panel = document.getElementById('panel');
-const fab = document.getElementById('panel-fab');
-document.getElementById('panel-close').addEventListener('click', () => panel.classList.remove('open'));
-fab.addEventListener('click', () => panel.classList.toggle('open'));
+// Construction Sequence Player Controls
+const animDock = document.getElementById('anim-dock');
+const slAnim = document.getElementById('sl-anim');
+const btnPlay = document.getElementById('btn-play');
+const btnReset = document.getElementById('btn-reset');
+const btnAnimMode = document.getElementById('btn-anim-mode');
+const btnSpeed = document.getElementById('btn-speed');
+const btnAutoFollow = document.getElementById('btn-autofollow');
+const adBadge = document.getElementById('ad-badge');
+const adPct = document.getElementById('ad-pct');
+const adDesc = document.getElementById('ad-desc');
 
-// Tap-to-Inspect (distinguishes tap vs drag on mobile)
+function updatePlayBtn() {
+  btnPlay.innerHTML = state.playing ? '⏸ 暫停動畫' : '▶ 播放施工動畫';
+}
+
+function updateAnimHUD() {
+  const p = state.animP;
+  const pct = Math.round(p * 100);
+  adPct.textContent = `${pct}%`;
+  slAnim.value = Math.round(p * 1000);
+  if (state.topDown) {
+    const stg = TOPDOWN_STAGES.find(s => p <= s.maxP) || TOPDOWN_STAGES[TOPDOWN_STAGES.length - 1];
+    adBadge.textContent = stg.badge;
+    adDesc.textContent = stg.desc;
+    subStatus.textContent = `施工動畫 ${pct}% · ${stg.badge}`;
+  } else {
+    const fIdx = Math.min(DATA.floors.length - 1, Math.floor(p * DATA.floors.length));
+    const f = DATA.floors[fIdx];
+    adBadge.textContent = `順打逐層吊裝 (${f.id})`;
+    adDesc.textContent = `正在組裝 ${f.name} (EL. ${f.z >= 0 ? '+' : ''}${f.z.toFixed(2)}m)：立柱 → H型鋼大梁 → M25 A490 螺栓鎖固 → 小梁 → 阻尼斜撐 → 樓板。`;
+    subStatus.textContent = `順打施工動畫 ${pct}% · ${f.name}`;
+  }
+}
+
+function startConstructionPlay() {
+  boltWidget.classList.remove('show');
+  insCard.classList.remove('show');
+  panel.classList.remove('open');
+  animDock.classList.add('show');
+  state.singleFloor = 'ALL'; selSingle.value = 'ALL';
+  state.minFloor = 0; state.maxFloor = DATA.floors.length - 1;
+  slMin.value = 0; slMax.value = state.maxFloor;
+  state.animActive = true;
+  if (state.animP >= 0.995) state.animP = 0.0;
+  state.playing = true;
+  updatePlayBtn();
+  updateAnimHUD();
+  updateSceneState();
+  if (state.autoFollow) moveCam([64, 24, 72], [0, 8, 0], 700);
+}
+
+document.getElementById('anim-fab').addEventListener('click', () => {
+  if (animDock.classList.contains('show') && state.playing) {
+    state.playing = false; updatePlayBtn();
+  } else {
+    startConstructionPlay();
+  }
+});
+document.getElementById('bolt-fab').addEventListener('click', () => {
+  document.querySelectorAll('.qbtn').forEach(b => b.classList.toggle('active', b.dataset.cam === 'bolt'));
+  openBoltCloseup('moment');
+});
+
+btnPlay.addEventListener('click', () => {
+  state.animActive = true;
+  if (!state.playing && state.animP >= 0.995) state.animP = 0.0;
+  state.playing = !state.playing;
+  updatePlayBtn();
+  updateAnimHUD();
+  updateSceneState();
+});
+btnReset.addEventListener('click', () => {
+  state.animActive = true; state.animP = 0.0; state.playing = true;
+  updatePlayBtn(); updateAnimHUD(); updateSceneState();
+});
+slAnim.addEventListener('input', () => {
+  state.animActive = true; state.playing = false; updatePlayBtn();
+  state.animP = Number(slAnim.value) / 1000;
+  updateAnimHUD(); updateSceneState();
+});
+btnAnimMode.addEventListener('click', () => {
+  state.topDown = !state.topDown;
+  btnAnimMode.textContent = state.topDown ? '工法：逆打(S3.22)' : '工法：順打逐層';
+  state.animActive = true; state.animP = 0.0; state.playing = true;
+  updatePlayBtn(); updateAnimHUD(); updateSceneState();
+});
+const SPEEDS = [0.5, 1.0, 2.0, 3.5];
+let speedIdx = 1;
+btnSpeed.addEventListener('click', () => {
+  speedIdx = (speedIdx + 1) % SPEEDS.length;
+  state.speed = SPEEDS[speedIdx];
+  btnSpeed.textContent = `${state.speed.toFixed(1)}x`;
+});
+btnAutoFollow.addEventListener('click', () => {
+  state.autoFollow = !state.autoFollow;
+  btnAutoFollow.classList.toggle('active', state.autoFollow);
+});
+document.getElementById('ad-close').addEventListener('click', () => {
+  state.playing = false; state.animActive = false; state.animP = 1.0;
+  updatePlayBtn(); animDock.classList.remove('show');
+  refreshFloorLabels(); updateSceneState();
+});
+
+// Panel Drawer
+const panel = document.getElementById('panel');
+document.getElementById('panel-close').addEventListener('click', () => panel.classList.remove('open'));
+document.getElementById('panel-fab').addEventListener('click', () => {
+  animDock.classList.remove('show');
+  panel.classList.toggle('open');
+});
+
+// Tap-to-Inspect
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let downPos = null, selectedMesh = null, selectedOrigMat = null;
@@ -972,19 +1546,14 @@ function clearHighlight() {
   selectedMesh = null; selectedOrigMat = null;
 }
 document.getElementById('ins-close').addEventListener('click', () => {
-  clearHighlight();
-  insCard.classList.remove('show');
+  clearHighlight(); insCard.classList.remove('show');
 });
 
-renderer.domElement.addEventListener('pointerdown', e => {
-  downPos = { x: e.clientX, y: e.clientY };
-});
+renderer.domElement.addEventListener('pointerdown', e => { downPos = { x: e.clientX, y: e.clientY }; });
 renderer.domElement.addEventListener('pointerup', e => {
   if (!downPos) return;
-  const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) { downPos = null; return; }
   downPos = null;
-  if (dist > 8) return; // was a drag, not a tap
-
   pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
   pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
@@ -997,9 +1566,9 @@ renderer.domElement.addEventListener('pointerup', e => {
   if (hits.length > 0) {
     const m = hits[0].object;
     if (m.userData.info) {
-      selectedMesh = m;
-      selectedOrigMat = m.material;
-      m.material = MATS.highlight;
+      if (!m.isInstancedMesh) {
+        selectedMesh = m; selectedOrigMat = m.material; m.material = MATS.highlight;
+      }
       insCat.textContent = m.userData.info.cat;
       insTitle.textContent = m.userData.info.title;
       insMeta.innerHTML = m.userData.info.meta;
@@ -1010,26 +1579,57 @@ renderer.domElement.addEventListener('pointerup', e => {
   }
 });
 
-// Stats summary
 document.getElementById('stats-box').innerHTML =
-  `<b>全棟統計</b>：${DATA.floors.length} 層 · ${DATA.columns.length} 支柱 · ${DATA.beams.length} 支梁 · ${DATA.braces.length} 支阻尼斜撐<br/>` +
-  `<b>操作方式</b>：單指旋轉 · 雙指縮放平移 · 點擊構件查詢斷面與圖號`;
+  `<b>全棟結構與螺栓統計</b>：${DATA.floors.length} 層 · ${DATA.columns.length} 柱 · ${DATA.beams.length} 梁 · ${DATA.braces.length} 阻尼斜撐<br/>` +
+  `<b>高強度接合細節</b>：${plateRecords.length + gussetRecords.length} 片接合鋼板 · <b>${boltRecords.length.toLocaleString()} 顆 M25 A490 六角螺栓</b> · ${pinRecords.length} 支阻尼插銷`;
 
-applyVisibility();
-
-// Hide loading screen
+refreshFloorLabels();
+updateSceneState();
 setTimeout(() => document.getElementById('loading').classList.add('hide'), 150);
 
-// Resize
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Animation Loop
+// Animation Loop (Base duration = 26 seconds for full 1.0x construction cycle)
+let lastTime = performance.now();
 function animate(now) {
   requestAnimationFrame(animate);
+  const dt = Math.min(0.08, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (state.playing && state.animActive) {
+    state.animP = Math.min(1.0, state.animP + (dt / 26.0) * state.speed);
+    updateAnimHUD();
+    updateSceneState();
+
+    // Smooth auto-follow camera during construction
+    if (state.autoFollow && !camAnim) {
+      let targetY = 24;
+      if (state.topDown) {
+        const stg = TOPDOWN_STAGES.find(s => state.animP <= s.maxP);
+        if (stg) targetY = stg.camY;
+      } else {
+        targetY = -14 + state.animP * 78;
+      }
+      controls.target.y = THREE.MathUtils.lerp(controls.target.y, targetY, dt * 1.8);
+      // Gentle slow orbit so viewer sees both underground & tower!
+      const ang = dt * 0.14;
+      const dx = camera.position.x - controls.target.x;
+      const dz = camera.position.z - controls.target.z;
+      camera.position.x = controls.target.x + dx * Math.cos(ang) - dz * Math.sin(ang);
+      camera.position.z = controls.target.z + dx * Math.sin(ang) + dz * Math.cos(ang);
+      camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetY + 26, dt * 1.4);
+    }
+
+    if (state.animP >= 1.0) {
+      state.playing = false;
+      updatePlayBtn();
+    }
+  }
+
   if (camAnim) {
     const t = Math.min(1, (now - camAnim.t0) / camAnim.dur);
     const e = 1 - Math.pow(1 - t, 3);
